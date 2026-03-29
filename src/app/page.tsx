@@ -9,101 +9,40 @@ import {
   URGENCY_OPTIONS,
 } from "@/lib/worklog-options";
 
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+
 type Assignee = (typeof ASSIGNEE_OPTIONS)[number] | "";
 type Urgency = (typeof URGENCY_OPTIONS)[number];
 type Status = (typeof STATUS_OPTIONS)[number];
 type Severity = (typeof BUG_SEVERITY_OPTIONS)[number];
 type EntryType = (typeof ENTRY_TYPE_OPTIONS)[number];
 
-type FeatureTask = {
-  id: string;
-  title: string;
-  urgency: Urgency;
-  assignedTo: Assignee;
-  status: Status;
-  eta: string;
-  dependencies: string;
-  notes: string;
-};
-
-type BugTask = {
-  id: string;
-  title: string;
-  severity: Severity;
-  urgency: Urgency;
-  assignedTo: Assignee;
-  status: Status;
-  reproSteps: string;
-  rootCause: string;
-  fixPlan: string;
-  notes: string;
-};
-
-type CompletedItem = {
-  id: string;
-  type: EntryType;
-  title: string;
-  completedBy: Assignee;
-  time: string;
-  reference: string;
-  remarks: string;
-};
-
-type CarryForwardItem = {
-  id: string;
-  type: EntryType;
-  title: string;
-  reason: string;
-  nextAction: string;
-  newEta: string;
-  owner: Assignee;
-};
+type FeatureTask = { id: string; title: string; urgency: Urgency; assignedTo: Assignee; status: Status; eta: string; dependencies: string; notes: string; };
+type BugTask = { id: string; title: string; severity: Severity; urgency: Urgency; assignedTo: Assignee; status: Status; reproSteps: string; rootCause: string; fixPlan: string; notes: string; };
+type CompletedItem = { id: string; type: EntryType; title: string; completedBy: Assignee; time: string; reference: string; remarks: string; };
+type CarryForwardItem = { id: string; type: EntryType; title: string; reason: string; nextAction: string; newEta: string; owner: Assignee; };
 
 type Worklog = {
   logDate: string;
-  dailySummary: {
-    focus: string;
-    risksOrBlockers: string;
-    priorityForToday: string;
-  };
+  dailySummary: { focus: string; risksOrBlockers: string; priorityForToday: string; };
   featureTasks: FeatureTask[];
   bugTasks: BugTask[];
   completedToday: CompletedItem[];
   carryForward: CarryForwardItem[];
-  notes: {
-    decisions: string;
-    technicalNotes: string;
-    followUps: string;
-  };
+  notes: { decisions: string; technicalNotes: string; followUps: string; };
 };
 
-type WorklogSummary = {
-  _id: string;
-  logDate: string;
-  featureCount: number;
-  bugCount: number;
-  completedCount: number;
-};
+type WorklogSummary = { _id: string; logDate: string; featureCount: number; bugCount: number; completedCount: number; };
 
 const assigneeOptions: Assignee[] = ["", ...ASSIGNEE_OPTIONS];
 
-const card: React.CSSProperties = {
-  background: "rgba(255,255,255,0.85)",
-  border: "1px solid #cbd5e1",
-  borderRadius: 16,
-  padding: 16,
-  boxShadow: "0 8px 24px rgba(15, 23, 42, 0.08)",
-};
-
-const tableCell: React.CSSProperties = {
-  borderTop: "1px solid #e2e8f0",
-  padding: 8,
-  verticalAlign: "top",
-};
-
-function today() {
-  return new Date().toISOString().slice(0, 10);
-}
+function today() { return new Date().toISOString().slice(0, 10); }
 
 function newEmpty(date: string): Worklog {
   return {
@@ -126,34 +65,31 @@ function nextId(prefix: string, ids: string[]) {
 }
 
 function Field(props: React.InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} style={{ width: "100%", padding: 6, borderRadius: 8, border: "1px solid #cbd5e1" }} />;
+  return <Input {...props} className="h-9 w-full min-w-[80px]" />;
 }
 
-function Area(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea {...props} style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid #cbd5e1" }} />;
+function Area({ className, ...props }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <Textarea {...props} className={`min-h-[80px] ${className || ""}`} />;
 }
 
-function Pick({
-  value,
-  values,
-  onChange,
-}: {
-  value: string;
-  values: readonly string[];
-  onChange: (v: string) => void;
-}) {
+function Pick({ value, values, onChange }: { value: string; values: readonly string[]; onChange: (v: string) => void; }) {
+  const displayValue = value === "" ? "unassigned" : value;
   return (
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      style={{ width: "100%", padding: 6, borderRadius: 8, border: "1px solid #cbd5e1" }}
-    >
-      {values.map((v) => (
-        <option key={v || "unassigned"} value={v}>
-          {v || "unassigned"}
-        </option>
-      ))}
-    </select>
+    <Select value={displayValue} onValueChange={(val) => onChange(val === "unassigned" ? "" : val)}>
+      <SelectTrigger className="h-9 w-full min-w-[120px]">
+        <SelectValue placeholder="Select..." />
+      </SelectTrigger>
+      <SelectContent>
+        {values.map((v) => {
+          const itemVal = v === "" ? "unassigned" : v;
+          return (
+            <SelectItem key={itemVal} value={itemVal}>
+              {itemVal}
+            </SelectItem>
+          );
+        })}
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -166,10 +102,12 @@ export default function Page() {
   const [message, setMessage] = useState("");
 
   const loadRecent = useCallback(async () => {
-    const res = await fetch("/api/worklogs?limit=40", { cache: "no-store" });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data?.error || "Failed loading list");
-    setRecent(data.worklogs || []);
+    try {
+      const res = await fetch("/api/worklogs?limit=40", { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "Failed loading list");
+      setRecent(data.worklogs || []);
+    } catch {}
   }, []);
 
   const loadByDate = useCallback(async (d: string) => {
@@ -242,243 +180,263 @@ export default function Page() {
   }, [worklog.bugTasks, worklog.featureTasks]);
 
   if (loading) {
-    return <main style={{ padding: 24 }}>Loading...</main>;
+    return <main className="p-8 text-center text-muted-foreground animate-pulse text-lg">Loading tracker...</main>;
   }
 
   return (
-    <main style={{ maxWidth: 1600, margin: "0 auto", padding: 20, display: "grid", gap: 16 }}>
-      <header style={card}>
-        <h1 style={{ margin: 0 }}>AOTF Internal Dev Tracker</h1>
-        <p style={{ marginTop: 6, color: "#334155" }}>Standalone tool in tracker folder. No auth. Assignees are limited to pritam and sayantan.</p>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-          <Field type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          <button onClick={() => setWorklog(newEmpty(date))}>New Blank Sheet</button>
-          <button onClick={save} disabled={saving}>{saving ? "Saving..." : "Save"}</button>
-        </div>
-        {message ? <p style={{ color: "#0f766e", marginTop: 10 }}>{message}</p> : null}
-      </header>
-
-      <section style={{ display: "grid", gap: 16, gridTemplateColumns: "260px 1fr" }}>
-        <aside style={card}>
-          <h3 style={{ marginTop: 0 }}>Recent Dates</h3>
-          <div style={{ display: "grid", gap: 8 }}>
-            {recent.map((r) => (
-              <button key={r._id} onClick={() => setDate(r.logDate)} style={{ textAlign: "left", padding: 8, borderRadius: 10, border: "1px solid #cbd5e1" }}>
-                <div>{r.logDate}</div>
-                <small>F {r.featureCount} | B {r.bugCount} | C {r.completedCount}</small>
-              </button>
-            ))}
+    <main className="max-w-[1600px] mx-auto p-6 flex flex-col gap-6 bg-slate-50 border-slate-200 min-h-screen">
+      <Card className="shadow-sm border-slate-200">
+        <CardHeader className="pb-4">
+          <CardTitle className="text-2xl text-slate-800">AOTF Internal Dev Tracker</CardTitle>
+          <CardDescription>Standalone tool in tracker folder. No auth. Assignees are limited to pritam and sayantan.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex gap-4 items-center flex-wrap">
+            <Input type="date" className="w-auto h-10" value={date} onChange={(e) => setDate(e.target.value)} />
+            <Button variant="outline" onClick={() => setWorklog(newEmpty(date))}>New Blank Sheet</Button>
+            <Button onClick={save} disabled={saving}>{saving ? "Saving..." : "Save Worklog"}</Button>
+            {message && <Badge variant={message.includes("success") ? "default" : "destructive"} className="ml-2 text-sm">{message}</Badge>}
           </div>
-        </aside>
+        </CardContent>
+      </Card>
 
-        <div style={{ display: "grid", gap: 16 }}>
-          <section style={card}>
-            <h3 style={{ marginTop: 0 }}>Daily Summary</h3>
-            <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
-              <Area rows={4} placeholder="Focus" value={worklog.dailySummary.focus} onChange={(e) => setWorklog((p) => ({ ...p, dailySummary: { ...p.dailySummary, focus: e.target.value } }))} />
-              <Area rows={4} placeholder="Risks / Blockers" value={worklog.dailySummary.risksOrBlockers} onChange={(e) => setWorklog((p) => ({ ...p, dailySummary: { ...p.dailySummary, risksOrBlockers: e.target.value } }))} />
-              <Area rows={4} placeholder="Priority for today" value={worklog.dailySummary.priorityForToday} onChange={(e) => setWorklog((p) => ({ ...p, dailySummary: { ...p.dailySummary, priorityForToday: e.target.value } }))} />
-            </div>
-          </section>
+      <div className="grid gap-6 md:grid-cols-[280px_1fr] items-start">
+        <Card className="shadow-sm border-slate-200 sticky top-6">
+          <CardHeader>
+            <CardTitle className="text-lg">Recent Dates</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-2">
+            {recent.map((r) => (
+              <Button 
+                key={r._id} 
+                variant={r.logDate === date ? "default" : "outline"}
+                className={`h-auto py-2 px-3 justify-start flex-col items-start gap-1`}
+                onClick={() => setDate(r.logDate)}
+              >
+                <span className="font-semibold">{r.logDate}</span>
+                <span className="text-xs opacity-75">F: {r.featureCount} · B: {r.bugCount} · C: {r.completedCount}</span>
+              </Button>
+            ))}
+          </CardContent>
+        </Card>
 
-          <section style={card}>
-            <h3 style={{ marginTop: 0 }}>Feature Tasks</h3>
-            <button
-              onClick={() =>
-                setWorklog((p) => ({
-                  ...p,
-                  featureTasks: [
-                    ...p.featureTasks,
-                    { id: nextId("F", p.featureTasks.map((x) => x.id)), title: "", urgency: "U2", assignedTo: "", status: "todo", eta: "", dependencies: "", notes: "" },
-                  ],
-                }))
-              }
-            >
-              Add Feature
-            </button>
-            <div style={{ overflowX: "auto", marginTop: 10 }}>
-              <table style={{ minWidth: 1000, width: "100%", borderCollapse: "collapse" }}>
-                <thead>
-                  <tr style={{ background: "#e2e8f0" }}>
-                    <th>ID</th><th>Feature</th><th>Urgency</th><th>Assigned</th><th>Status</th><th>ETA</th><th>Dependencies</th><th>Notes</th><th>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
+        <div className="grid gap-6">
+          <Card className="shadow-sm border-slate-200">
+            <CardHeader><CardTitle>Daily Summary</CardTitle></CardHeader>
+            <CardContent className="grid gap-4 xl:grid-cols-3">
+              <div className="grid gap-2"><div className="text-sm font-medium text-slate-700">Focus</div><Area placeholder="Focus" value={worklog.dailySummary.focus} onChange={(e) => setWorklog((p) => ({ ...p, dailySummary: { ...p.dailySummary, focus: e.target.value } }))} /></div>
+              <div className="grid gap-2"><div className="text-sm font-medium text-slate-700">Risks / Blockers</div><Area placeholder="Risks / Blockers" value={worklog.dailySummary.risksOrBlockers} onChange={(e) => setWorklog((p) => ({ ...p, dailySummary: { ...p.dailySummary, risksOrBlockers: e.target.value } }))} /></div>
+              <div className="grid gap-2"><div className="text-sm font-medium text-slate-700">Priority for today</div><Area placeholder="Priority for today" value={worklog.dailySummary.priorityForToday} onChange={(e) => setWorklog((p) => ({ ...p, dailySummary: { ...p.dailySummary, priorityForToday: e.target.value } }))} /></div>
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-sm border-slate-200 overflow-hidden">
+            <CardHeader className="flex flex-row items-center justify-between pb-4 bg-slate-50 border-b">
+              <CardTitle>Feature Tasks</CardTitle>
+              <Button size="sm" onClick={() => setWorklog((p) => ({ ...p, featureTasks: [ ...p.featureTasks, { id: nextId("F", p.featureTasks.map((x) => x.id)), title: "", urgency: "U2", assignedTo: "", status: "todo", eta: "", dependencies: "", notes: "" } ] }))}>Add Feature</Button>
+            </CardHeader>
+            <div className="overflow-x-auto">
+              <Table className="min-w-[1200px] border-b">
+                <TableHeader className="bg-slate-100">
+                  <TableRow>
+                    <TableHead className="w-[100px]">ID</TableHead>
+                    <TableHead>Feature</TableHead>
+                    <TableHead className="w-[100px]">Urgency</TableHead>
+                    <TableHead className="w-[130px]">Assigned</TableHead>
+                    <TableHead className="w-[140px]">Status</TableHead>
+                    <TableHead className="w-[120px]">ETA</TableHead>
+                    <TableHead>Dependencies</TableHead>
+                    <TableHead>Notes</TableHead>
+                    <TableHead className="w-[80px]">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {worklog.featureTasks.map((item, index) => (
-                    <tr key={`${item.id}-${index}`}>
-                      <td style={tableCell}><Field value={item.id} onChange={(e) => setWorklog((p) => ({ ...p, featureTasks: p.featureTasks.map((x, i) => i === index ? { ...x, id: e.target.value } : x) }))} /></td>
-                      <td style={tableCell}><Field value={item.title} onChange={(e) => setWorklog((p) => ({ ...p, featureTasks: p.featureTasks.map((x, i) => i === index ? { ...x, title: e.target.value } : x) }))} /></td>
-                      <td style={tableCell}><Pick value={item.urgency} values={URGENCY_OPTIONS} onChange={(v) => setWorklog((p) => ({ ...p, featureTasks: p.featureTasks.map((x, i) => i === index ? { ...x, urgency: v as Urgency } : x) }))} /></td>
-                      <td style={tableCell}><Pick value={item.assignedTo} values={assigneeOptions} onChange={(v) => setWorklog((p) => ({ ...p, featureTasks: p.featureTasks.map((x, i) => i === index ? { ...x, assignedTo: v as Assignee } : x) }))} /></td>
-                      <td style={tableCell}><Pick value={item.status} values={STATUS_OPTIONS} onChange={(v) => setWorklog((p) => ({ ...p, featureTasks: p.featureTasks.map((x, i) => i === index ? { ...x, status: v as Status } : x) }))} /></td>
-                      <td style={tableCell}><Field value={item.eta} onChange={(e) => setWorklog((p) => ({ ...p, featureTasks: p.featureTasks.map((x, i) => i === index ? { ...x, eta: e.target.value } : x) }))} /></td>
-                      <td style={tableCell}><Field value={item.dependencies} onChange={(e) => setWorklog((p) => ({ ...p, featureTasks: p.featureTasks.map((x, i) => i === index ? { ...x, dependencies: e.target.value } : x) }))} /></td>
-                      <td style={tableCell}><Field value={item.notes} onChange={(e) => setWorklog((p) => ({ ...p, featureTasks: p.featureTasks.map((x, i) => i === index ? { ...x, notes: e.target.value } : x) }))} /></td>
-                      <td style={tableCell}><button onClick={() => setWorklog((p) => ({ ...p, featureTasks: p.featureTasks.filter((_, i) => i !== index) }))}>Remove</button></td>
-                    </tr>
+                    <TableRow key={`${item.id}-${index}`}>
+                      <TableCell className="p-2 align-top"><Field value={item.id} onChange={(e) => setWorklog((p) => ({ ...p, featureTasks: p.featureTasks.map((x, i) => i === index ? { ...x, id: e.target.value } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Area className="min-h-[36px] h-9 py-2" value={item.title} onChange={(e) => setWorklog((p) => ({ ...p, featureTasks: p.featureTasks.map((x, i) => i === index ? { ...x, title: e.target.value } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Pick value={item.urgency} values={URGENCY_OPTIONS} onChange={(v) => setWorklog((p) => ({ ...p, featureTasks: p.featureTasks.map((x, i) => i === index ? { ...x, urgency: v as Urgency } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Pick value={item.assignedTo} values={assigneeOptions} onChange={(v) => setWorklog((p) => ({ ...p, featureTasks: p.featureTasks.map((x, i) => i === index ? { ...x, assignedTo: v as Assignee } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Pick value={item.status} values={STATUS_OPTIONS} onChange={(v) => setWorklog((p) => ({ ...p, featureTasks: p.featureTasks.map((x, i) => i === index ? { ...x, status: v as Status } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Field type="date" value={item.eta} onChange={(e) => setWorklog((p) => ({ ...p, featureTasks: p.featureTasks.map((x, i) => i === index ? { ...x, eta: e.target.value } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Area className="min-h-[36px] h-9 py-2" value={item.dependencies} onChange={(e) => setWorklog((p) => ({ ...p, featureTasks: p.featureTasks.map((x, i) => i === index ? { ...x, dependencies: e.target.value } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Area className="min-h-[36px] h-9 py-2" value={item.notes} onChange={(e) => setWorklog((p) => ({ ...p, featureTasks: p.featureTasks.map((x, i) => i === index ? { ...x, notes: e.target.value } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Button variant="ghost" size="sm" className="text-red-500 hover:text-red-700 hover:bg-red-50 mt-1" onClick={() => setWorklog((p) => ({ ...p, featureTasks: p.featureTasks.filter((_, i) => i !== index) }))}>Remove</Button></TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                  {worklog.featureTasks.length === 0 && <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground h-24">No features added yet.</TableCell></TableRow>}
+                </TableBody>
+              </Table>
             </div>
-          </section>
+          </Card>
 
-          <section style={card}>
-            <h3 style={{ marginTop: 0 }}>Bug Tasks</h3>
-            <button
-              onClick={() =>
-                setWorklog((p) => ({
-                  ...p,
-                  bugTasks: [
-                    ...p.bugTasks,
-                    { id: nextId("B", p.bugTasks.map((x) => x.id)), title: "", severity: "major", urgency: "U2", assignedTo: "", status: "todo", reproSteps: "", rootCause: "", fixPlan: "", notes: "" },
-                  ],
-                }))
-              }
-            >
-              Add Bug
-            </button>
-            <div style={{ overflowX: "auto", marginTop: 10 }}>
-              <table style={{ minWidth: 1200, width: "100%", borderCollapse: "collapse" }}>
-                <thead>
-                  <tr style={{ background: "#e2e8f0" }}>
-                    <th>ID</th><th>Bug</th><th>Severity</th><th>Urgency</th><th>Assigned</th><th>Status</th><th>Repro</th><th>Root Cause</th><th>Fix Plan</th><th>Notes</th><th>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
+          <Card className="shadow-sm border-slate-200 overflow-hidden">
+            <CardHeader className="flex flex-row items-center justify-between pb-4 bg-slate-50 border-b">
+              <CardTitle>Bug Tasks</CardTitle>
+              <Button size="sm" onClick={() => setWorklog((p) => ({ ...p, bugTasks: [ ...p.bugTasks, { id: nextId("B", p.bugTasks.map((x) => x.id)), title: "", severity: "major", urgency: "U2", assignedTo: "", status: "todo", reproSteps: "", rootCause: "", fixPlan: "", notes: "" } ] }))}>Add Bug</Button>
+            </CardHeader>
+            <div className="overflow-x-auto">
+              <Table className="min-w-[1300px] border-b">
+                <TableHeader className="bg-slate-100">
+                  <TableRow>
+                    <TableHead className="w-[90px]">ID</TableHead>
+                    <TableHead>Bug</TableHead>
+                    <TableHead className="w-[120px]">Severity</TableHead>
+                    <TableHead className="w-[100px]">Urgency</TableHead>
+                    <TableHead className="w-[130px]">Assigned</TableHead>
+                    <TableHead className="w-[140px]">Status</TableHead>
+                    <TableHead>Repro</TableHead>
+                    <TableHead>Root Cause</TableHead>
+                    <TableHead>Fix Plan</TableHead>
+                    <TableHead>Notes</TableHead>
+                    <TableHead className="w-[80px]">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {worklog.bugTasks.map((item, index) => (
-                    <tr key={`${item.id}-${index}`}>
-                      <td style={tableCell}><Field value={item.id} onChange={(e) => setWorklog((p) => ({ ...p, bugTasks: p.bugTasks.map((x, i) => i === index ? { ...x, id: e.target.value } : x) }))} /></td>
-                      <td style={tableCell}><Field value={item.title} onChange={(e) => setWorklog((p) => ({ ...p, bugTasks: p.bugTasks.map((x, i) => i === index ? { ...x, title: e.target.value } : x) }))} /></td>
-                      <td style={tableCell}><Pick value={item.severity} values={BUG_SEVERITY_OPTIONS} onChange={(v) => setWorklog((p) => ({ ...p, bugTasks: p.bugTasks.map((x, i) => i === index ? { ...x, severity: v as Severity } : x) }))} /></td>
-                      <td style={tableCell}><Pick value={item.urgency} values={URGENCY_OPTIONS} onChange={(v) => setWorklog((p) => ({ ...p, bugTasks: p.bugTasks.map((x, i) => i === index ? { ...x, urgency: v as Urgency } : x) }))} /></td>
-                      <td style={tableCell}><Pick value={item.assignedTo} values={assigneeOptions} onChange={(v) => setWorklog((p) => ({ ...p, bugTasks: p.bugTasks.map((x, i) => i === index ? { ...x, assignedTo: v as Assignee } : x) }))} /></td>
-                      <td style={tableCell}><Pick value={item.status} values={STATUS_OPTIONS} onChange={(v) => setWorklog((p) => ({ ...p, bugTasks: p.bugTasks.map((x, i) => i === index ? { ...x, status: v as Status } : x) }))} /></td>
-                      <td style={tableCell}><Field value={item.reproSteps} onChange={(e) => setWorklog((p) => ({ ...p, bugTasks: p.bugTasks.map((x, i) => i === index ? { ...x, reproSteps: e.target.value } : x) }))} /></td>
-                      <td style={tableCell}><Field value={item.rootCause} onChange={(e) => setWorklog((p) => ({ ...p, bugTasks: p.bugTasks.map((x, i) => i === index ? { ...x, rootCause: e.target.value } : x) }))} /></td>
-                      <td style={tableCell}><Field value={item.fixPlan} onChange={(e) => setWorklog((p) => ({ ...p, bugTasks: p.bugTasks.map((x, i) => i === index ? { ...x, fixPlan: e.target.value } : x) }))} /></td>
-                      <td style={tableCell}><Field value={item.notes} onChange={(e) => setWorklog((p) => ({ ...p, bugTasks: p.bugTasks.map((x, i) => i === index ? { ...x, notes: e.target.value } : x) }))} /></td>
-                      <td style={tableCell}><button onClick={() => setWorklog((p) => ({ ...p, bugTasks: p.bugTasks.filter((_, i) => i !== index) }))}>Remove</button></td>
-                    </tr>
+                    <TableRow key={`${item.id}-${index}`}>
+                      <TableCell className="p-2 align-top"><Field value={item.id} onChange={(e) => setWorklog((p) => ({ ...p, bugTasks: p.bugTasks.map((x, i) => i === index ? { ...x, id: e.target.value } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Area className="min-h-[36px] h-9 py-2" value={item.title} onChange={(e) => setWorklog((p) => ({ ...p, bugTasks: p.bugTasks.map((x, i) => i === index ? { ...x, title: e.target.value } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Pick value={item.severity} values={BUG_SEVERITY_OPTIONS} onChange={(v) => setWorklog((p) => ({ ...p, bugTasks: p.bugTasks.map((x, i) => i === index ? { ...x, severity: v as Severity } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Pick value={item.urgency} values={URGENCY_OPTIONS} onChange={(v) => setWorklog((p) => ({ ...p, bugTasks: p.bugTasks.map((x, i) => i === index ? { ...x, urgency: v as Urgency } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Pick value={item.assignedTo} values={assigneeOptions} onChange={(v) => setWorklog((p) => ({ ...p, bugTasks: p.bugTasks.map((x, i) => i === index ? { ...x, assignedTo: v as Assignee } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Pick value={item.status} values={STATUS_OPTIONS} onChange={(v) => setWorklog((p) => ({ ...p, bugTasks: p.bugTasks.map((x, i) => i === index ? { ...x, status: v as Status } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Area className="min-h-[36px] h-9 py-2" value={item.reproSteps} onChange={(e) => setWorklog((p) => ({ ...p, bugTasks: p.bugTasks.map((x, i) => i === index ? { ...x, reproSteps: e.target.value } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Area className="min-h-[36px] h-9 py-2" value={item.rootCause} onChange={(e) => setWorklog((p) => ({ ...p, bugTasks: p.bugTasks.map((x, i) => i === index ? { ...x, rootCause: e.target.value } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Area className="min-h-[36px] h-9 py-2" value={item.fixPlan} onChange={(e) => setWorklog((p) => ({ ...p, bugTasks: p.bugTasks.map((x, i) => i === index ? { ...x, fixPlan: e.target.value } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Area className="min-h-[36px] h-9 py-2" value={item.notes} onChange={(e) => setWorklog((p) => ({ ...p, bugTasks: p.bugTasks.map((x, i) => i === index ? { ...x, notes: e.target.value } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Button variant="ghost" size="sm" className="text-red-500 hover:text-red-700 hover:bg-red-50 mt-1" onClick={() => setWorklog((p) => ({ ...p, bugTasks: p.bugTasks.filter((_, i) => i !== index) }))}>Remove</Button></TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                  {worklog.bugTasks.length === 0 && <TableRow><TableCell colSpan={11} className="text-center text-muted-foreground h-24">No bugs added yet.</TableCell></TableRow>}
+                </TableBody>
+              </Table>
             </div>
-          </section>
+          </Card>
 
-          <section style={card}>
-            <h3 style={{ marginTop: 0 }}>Assignment Board (Auto)</h3>
-            <table style={{ width: "100%", borderCollapse: "collapse" }}>
-              <thead>
-                <tr style={{ background: "#e2e8f0" }}>
-                  <th>Person</th><th>Feature IDs</th><th>Bug IDs</th><th>Total</th><th>In Progress</th><th>Completed</th><th>Blocked</th>
-                </tr>
-              </thead>
-              <tbody>
-                {assignmentRows.map((row) => (
-                  <tr key={row.person}>
-                    <td style={tableCell}>{row.person}</td>
-                    <td style={tableCell}>{row.f.join(", ") || "-"}</td>
-                    <td style={tableCell}>{row.b.join(", ") || "-"}</td>
-                    <td style={tableCell}>{row.total}</td>
-                    <td style={tableCell}>{row.inProgress}</td>
-                    <td style={tableCell}>{row.completed}</td>
-                    <td style={tableCell}>{row.blocked}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
+          <Card className="shadow-sm border-slate-200">
+            <CardHeader><CardTitle>Assignment Board (Auto)</CardTitle></CardHeader>
+            <CardContent>
+              <div className="rounded-md border overflow-hidden">
+                <Table>
+                  <TableHeader className="bg-slate-100">
+                    <TableRow>
+                      <TableHead>Person</TableHead>
+                      <TableHead>Tasks (Feature / Bug)</TableHead>
+                      <TableHead className="text-center">Total</TableHead>
+                      <TableHead className="text-center">In Progress</TableHead>
+                      <TableHead className="text-center">Completed</TableHead>
+                      <TableHead className="text-center w-[80px]">Blocked</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {assignmentRows.map((row) => (
+                       <TableRow key={row.person}>
+                         <TableCell className="font-medium">{row.person}</TableCell>
+                         <TableCell className="text-muted-foreground text-sm">
+                           {row.f.length > 0 && <span className="mr-2">F: {row.f.join(", ")}</span>}
+                           {row.b.length > 0 && <span>B: {row.b.join(", ")}</span>}
+                           {row.f.length === 0 && row.b.length === 0 && "-"}
+                         </TableCell>
+                         <TableCell className="text-center"><Badge variant="secondary">{row.total}</Badge></TableCell>
+                         <TableCell className="text-center">{row.inProgress}</TableCell>
+                         <TableCell className="text-center">{row.completed}</TableCell>
+                         <TableCell className="text-center text-red-600 font-semibold">{row.blocked !== 0 ? row.blocked : "-"}</TableCell>
+                       </TableRow>
+                    ))}
+                    {assignmentRows.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground h-24">No tasks assigned yet.</TableCell></TableRow>}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
 
-          <section style={card}>
-            <h3 style={{ marginTop: 0 }}>Completed Today</h3>
-            <button
-              onClick={() =>
-                setWorklog((p) => ({
-                  ...p,
-                  completedToday: [
-                    ...p.completedToday,
-                    { id: nextId("C", p.completedToday.map((x) => x.id)), type: "task", title: "", completedBy: "", time: "", reference: "", remarks: "" },
-                  ],
-                }))
-              }
-            >
-              Add Completed Item
-            </button>
-            <div style={{ overflowX: "auto", marginTop: 10 }}>
-              <table style={{ minWidth: 980, width: "100%", borderCollapse: "collapse" }}>
-                <thead>
-                  <tr style={{ background: "#e2e8f0" }}>
-                    <th>ID</th><th>Type</th><th>Title</th><th>Completed By</th><th>Time</th><th>Reference</th><th>Remarks</th><th>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
+          <Card className="shadow-sm border-slate-200 overflow-hidden">
+            <CardHeader className="flex flex-row items-center justify-between pb-4 bg-slate-50 border-b">
+              <CardTitle>Completed Today</CardTitle>
+              <Button size="sm" onClick={() => setWorklog((p) => ({ ...p, completedToday: [ ...p.completedToday, { id: nextId("C", p.completedToday.map((x) => x.id)), type: "task", title: "", completedBy: "", time: "", reference: "", remarks: "" } ] }))}>Add Completed Item</Button>
+            </CardHeader>
+            <div className="overflow-x-auto">
+              <Table className="min-w-[1000px] border-b">
+                <TableHeader className="bg-slate-100">
+                  <TableRow>
+                    <TableHead className="w-[100px]">ID</TableHead>
+                    <TableHead className="w-[130px]">Type</TableHead>
+                    <TableHead>Title</TableHead>
+                    <TableHead className="w-[150px]">Completed By</TableHead>
+                    <TableHead className="w-[120px]">Time Spend</TableHead>
+                    <TableHead>Reference</TableHead>
+                    <TableHead>Remarks</TableHead>
+                    <TableHead className="w-[80px]">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {worklog.completedToday.map((item, index) => (
-                    <tr key={`${item.id}-${index}`}>
-                      <td style={tableCell}><Field value={item.id} onChange={(e) => setWorklog((p) => ({ ...p, completedToday: p.completedToday.map((x, i) => i === index ? { ...x, id: e.target.value } : x) }))} /></td>
-                      <td style={tableCell}><Pick value={item.type} values={ENTRY_TYPE_OPTIONS} onChange={(v) => setWorklog((p) => ({ ...p, completedToday: p.completedToday.map((x, i) => i === index ? { ...x, type: v as EntryType } : x) }))} /></td>
-                      <td style={tableCell}><Field value={item.title} onChange={(e) => setWorklog((p) => ({ ...p, completedToday: p.completedToday.map((x, i) => i === index ? { ...x, title: e.target.value } : x) }))} /></td>
-                      <td style={tableCell}><Pick value={item.completedBy} values={assigneeOptions} onChange={(v) => setWorklog((p) => ({ ...p, completedToday: p.completedToday.map((x, i) => i === index ? { ...x, completedBy: v as Assignee } : x) }))} /></td>
-                      <td style={tableCell}><Field value={item.time} onChange={(e) => setWorklog((p) => ({ ...p, completedToday: p.completedToday.map((x, i) => i === index ? { ...x, time: e.target.value } : x) }))} /></td>
-                      <td style={tableCell}><Field value={item.reference} onChange={(e) => setWorklog((p) => ({ ...p, completedToday: p.completedToday.map((x, i) => i === index ? { ...x, reference: e.target.value } : x) }))} /></td>
-                      <td style={tableCell}><Field value={item.remarks} onChange={(e) => setWorklog((p) => ({ ...p, completedToday: p.completedToday.map((x, i) => i === index ? { ...x, remarks: e.target.value } : x) }))} /></td>
-                      <td style={tableCell}><button onClick={() => setWorklog((p) => ({ ...p, completedToday: p.completedToday.filter((_, i) => i !== index) }))}>Remove</button></td>
-                    </tr>
+                    <TableRow key={`${item.id}-${index}`}>
+                      <TableCell className="p-2 align-top"><Field value={item.id} onChange={(e) => setWorklog((p) => ({ ...p, completedToday: p.completedToday.map((x, i) => i === index ? { ...x, id: e.target.value } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Pick value={item.type} values={ENTRY_TYPE_OPTIONS} onChange={(v) => setWorklog((p) => ({ ...p, completedToday: p.completedToday.map((x, i) => i === index ? { ...x, type: v as EntryType } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Area className="min-h-[36px] h-9 py-2" value={item.title} onChange={(e) => setWorklog((p) => ({ ...p, completedToday: p.completedToday.map((x, i) => i === index ? { ...x, title: e.target.value } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Pick value={item.completedBy} values={assigneeOptions} onChange={(v) => setWorklog((p) => ({ ...p, completedToday: p.completedToday.map((x, i) => i === index ? { ...x, completedBy: v as Assignee } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Field value={item.time} placeholder="e.g. 2h" onChange={(e) => setWorklog((p) => ({ ...p, completedToday: p.completedToday.map((x, i) => i === index ? { ...x, time: e.target.value } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Area className="min-h-[36px] h-9 py-2" value={item.reference} onChange={(e) => setWorklog((p) => ({ ...p, completedToday: p.completedToday.map((x, i) => i === index ? { ...x, reference: e.target.value } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Area className="min-h-[36px] h-9 py-2" value={item.remarks} onChange={(e) => setWorklog((p) => ({ ...p, completedToday: p.completedToday.map((x, i) => i === index ? { ...x, remarks: e.target.value } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Button variant="ghost" size="sm" className="text-red-500 hover:text-red-700 hover:bg-red-50 mt-1" onClick={() => setWorklog((p) => ({ ...p, completedToday: p.completedToday.filter((_, i) => i !== index) }))}>Remove</Button></TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                  {worklog.completedToday.length === 0 && <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground h-24">No items completed yet.</TableCell></TableRow>}
+                </TableBody>
+              </Table>
             </div>
-          </section>
+          </Card>
 
-          <section style={card}>
-            <h3 style={{ marginTop: 0 }}>Carry Forward</h3>
-            <button
-              onClick={() =>
-                setWorklog((p) => ({
-                  ...p,
-                  carryForward: [
-                    ...p.carryForward,
-                    { id: nextId("CF", p.carryForward.map((x) => x.id)), type: "task", title: "", reason: "", nextAction: "", newEta: "", owner: "" },
-                  ],
-                }))
-              }
-            >
-              Add Carry Forward
-            </button>
-            <div style={{ overflowX: "auto", marginTop: 10 }}>
-              <table style={{ minWidth: 980, width: "100%", borderCollapse: "collapse" }}>
-                <thead>
-                  <tr style={{ background: "#e2e8f0" }}>
-                    <th>ID</th><th>Type</th><th>Title</th><th>Reason</th><th>Next Action</th><th>New ETA</th><th>Owner</th><th>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
+          <Card className="shadow-sm border-slate-200 overflow-hidden">
+            <CardHeader className="flex flex-row items-center justify-between pb-4 bg-slate-50 border-b">
+              <CardTitle>Carry Forward</CardTitle>
+              <Button size="sm" onClick={() => setWorklog((p) => ({ ...p, carryForward: [ ...p.carryForward, { id: nextId("CF", p.carryForward.map((x) => x.id)), type: "task", title: "", reason: "", nextAction: "", newEta: "", owner: "" } ] }))}>Add Carry Forward</Button>
+            </CardHeader>
+            <div className="overflow-x-auto">
+              <Table className="min-w-[1000px] border-b">
+                <TableHeader className="bg-slate-100">
+                  <TableRow>
+                    <TableHead className="w-[100px]">ID</TableHead>
+                    <TableHead className="w-[130px]">Type</TableHead>
+                    <TableHead>Title</TableHead>
+                    <TableHead>Reason</TableHead>
+                    <TableHead>Next Action</TableHead>
+                    <TableHead className="w-[130px]">New ETA</TableHead>
+                    <TableHead className="w-[150px]">Owner</TableHead>
+                    <TableHead className="w-[80px]">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {worklog.carryForward.map((item, index) => (
-                    <tr key={`${item.id}-${index}`}>
-                      <td style={tableCell}><Field value={item.id} onChange={(e) => setWorklog((p) => ({ ...p, carryForward: p.carryForward.map((x, i) => i === index ? { ...x, id: e.target.value } : x) }))} /></td>
-                      <td style={tableCell}><Pick value={item.type} values={ENTRY_TYPE_OPTIONS} onChange={(v) => setWorklog((p) => ({ ...p, carryForward: p.carryForward.map((x, i) => i === index ? { ...x, type: v as EntryType } : x) }))} /></td>
-                      <td style={tableCell}><Field value={item.title} onChange={(e) => setWorklog((p) => ({ ...p, carryForward: p.carryForward.map((x, i) => i === index ? { ...x, title: e.target.value } : x) }))} /></td>
-                      <td style={tableCell}><Field value={item.reason} onChange={(e) => setWorklog((p) => ({ ...p, carryForward: p.carryForward.map((x, i) => i === index ? { ...x, reason: e.target.value } : x) }))} /></td>
-                      <td style={tableCell}><Field value={item.nextAction} onChange={(e) => setWorklog((p) => ({ ...p, carryForward: p.carryForward.map((x, i) => i === index ? { ...x, nextAction: e.target.value } : x) }))} /></td>
-                      <td style={tableCell}><Field value={item.newEta} onChange={(e) => setWorklog((p) => ({ ...p, carryForward: p.carryForward.map((x, i) => i === index ? { ...x, newEta: e.target.value } : x) }))} /></td>
-                      <td style={tableCell}><Pick value={item.owner} values={assigneeOptions} onChange={(v) => setWorklog((p) => ({ ...p, carryForward: p.carryForward.map((x, i) => i === index ? { ...x, owner: v as Assignee } : x) }))} /></td>
-                      <td style={tableCell}><button onClick={() => setWorklog((p) => ({ ...p, carryForward: p.carryForward.filter((_, i) => i !== index) }))}>Remove</button></td>
-                    </tr>
+                    <TableRow key={`${item.id}-${index}`}>
+                      <TableCell className="p-2 align-top"><Field value={item.id} onChange={(e) => setWorklog((p) => ({ ...p, carryForward: p.carryForward.map((x, i) => i === index ? { ...x, id: e.target.value } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Pick value={item.type} values={ENTRY_TYPE_OPTIONS} onChange={(v) => setWorklog((p) => ({ ...p, carryForward: p.carryForward.map((x, i) => i === index ? { ...x, type: v as EntryType } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Area className="min-h-[36px] h-9 py-2" value={item.title} onChange={(e) => setWorklog((p) => ({ ...p, carryForward: p.carryForward.map((x, i) => i === index ? { ...x, title: e.target.value } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Area className="min-h-[36px] h-9 py-2" value={item.reason} onChange={(e) => setWorklog((p) => ({ ...p, carryForward: p.carryForward.map((x, i) => i === index ? { ...x, reason: e.target.value } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Area className="min-h-[36px] h-9 py-2" value={item.nextAction} onChange={(e) => setWorklog((p) => ({ ...p, carryForward: p.carryForward.map((x, i) => i === index ? { ...x, nextAction: e.target.value } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Field type="date" value={item.newEta} onChange={(e) => setWorklog((p) => ({ ...p, carryForward: p.carryForward.map((x, i) => i === index ? { ...x, newEta: e.target.value } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Pick value={item.owner} values={assigneeOptions} onChange={(v) => setWorklog((p) => ({ ...p, carryForward: p.carryForward.map((x, i) => i === index ? { ...x, owner: v as Assignee } : x) }))} /></TableCell>
+                      <TableCell className="p-2 align-top"><Button variant="ghost" size="sm" className="text-red-500 hover:text-red-700 hover:bg-red-50 mt-1" onClick={() => setWorklog((p) => ({ ...p, carryForward: p.carryForward.filter((_, i) => i !== index) }))}>Remove</Button></TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                  {worklog.carryForward.length === 0 && <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground h-24">No carry forwards added yet.</TableCell></TableRow>}
+                </TableBody>
+              </Table>
             </div>
-          </section>
+          </Card>
 
-          <section style={card}>
-            <h3 style={{ marginTop: 0 }}>Notes</h3>
-            <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
-              <Area rows={4} placeholder="Decisions" value={worklog.notes.decisions} onChange={(e) => setWorklog((p) => ({ ...p, notes: { ...p.notes, decisions: e.target.value } }))} />
-              <Area rows={4} placeholder="Technical notes" value={worklog.notes.technicalNotes} onChange={(e) => setWorklog((p) => ({ ...p, notes: { ...p.notes, technicalNotes: e.target.value } }))} />
-              <Area rows={4} placeholder="Follow-ups" value={worklog.notes.followUps} onChange={(e) => setWorklog((p) => ({ ...p, notes: { ...p.notes, followUps: e.target.value } }))} />
-            </div>
-          </section>
+          <Card className="shadow-sm border-slate-200">
+            <CardHeader><CardTitle>Notes</CardTitle></CardHeader>
+            <CardContent className="grid gap-4 md:grid-cols-3">
+              <div className="grid gap-2"><div className="text-sm font-medium text-slate-700">Decisions</div><Area placeholder="Decisions" value={worklog.notes.decisions} onChange={(e) => setWorklog((p) => ({ ...p, notes: { ...p.notes, decisions: e.target.value } }))} /></div>
+              <div className="grid gap-2"><div className="text-sm font-medium text-slate-700">Technical notes</div><Area placeholder="Technical notes" value={worklog.notes.technicalNotes} onChange={(e) => setWorklog((p) => ({ ...p, notes: { ...p.notes, technicalNotes: e.target.value } }))} /></div>
+              <div className="grid gap-2"><div className="text-sm font-medium text-slate-700">Follow-ups</div><Area placeholder="Follow-ups" value={worklog.notes.followUps} onChange={(e) => setWorklog((p) => ({ ...p, notes: { ...p.notes, followUps: e.target.value } }))} /></div>
+            </CardContent>
+          </Card>
         </div>
-      </section>
+      </div>
     </main>
   );
 }
